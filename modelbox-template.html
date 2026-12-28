@@ -1,0 +1,411 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>ModelBox</title>
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/funnel-display/index.css">
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/@fontsource-variable/funnel-sans/index.css">
+<!-- CDN Tailwind : seulement pour cette maquette. Dans Angular, utiliser styles.css. -->
+<script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+<style type="text/tailwindcss">
+@import "tailwindcss";
+@theme {
+  --font-sans: "Funnel Sans Variable", system-ui, sans-serif;
+  --font-display: "Funnel Display Variable", system-ui, sans-serif;
+
+  --color-ink: #10163a;      /* texte, hero, boutons */
+  --color-muted: #525a80;    /* texte secondaire */
+  --color-page: #f1f4fb;     /* fond de page */
+  --color-line: #cfd6ea;     /* bordures */
+  --color-danger: #b3261e;   /* erreur */
+
+  --animate-grow: grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  @keyframes grow { from { transform: scaleY(0); } }
+}
+
+/* Une couleur par fournisseur : <li [attr.data-provider]="model().provider" class="bg-(--tint)"> */
+[data-provider]              { --tint: #dbe1f1; }
+[data-provider="Anthropic"]  { --tint: #ffc6a5; }
+[data-provider="OpenAI"]     { --tint: #a3e6cb; }
+[data-provider="Google"]     { --tint: #b0cdff; }
+[data-provider="Mistral AI"] { --tint: #ffdf70; }
+[data-provider="DeepSeek"]   { --tint: #d2c0ff; }
+
+@layer base {
+  body { @apply bg-page font-sans text-ink antialiased; }
+  h1, h2 { @apply font-display; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
+  .on-dark :focus-visible { outline-color: #fff; }
+}
+
+/* Transitions entre pages (Angular : provideRouter(routes, withViewTransitions())) */
+::view-transition-group(*) { animation-duration: 0.35s; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
+</style>
+</head>
+<body class="flex min-h-dvh flex-col">
+
+<!-- ============ NAVBAR : app-navbar ============ -->
+<header class="sticky top-0 z-30 px-3 pt-3 sm:px-6">
+  <nav class="mx-auto flex max-w-6xl items-center justify-between gap-2 rounded-full bg-white/85 p-1.5 pl-5 shadow-[0_6px_24px_-8px_rgb(16_22_58/0.25)] backdrop-blur-lg" aria-label="Navigation principale">
+    <a href="#/" class="font-display text-lg font-bold sm:text-xl">ModelBox</a>
+    <div class="flex text-sm font-semibold sm:gap-1 sm:text-base">
+      <a href="#/" data-nav="catalogue" class="flex h-11 items-center rounded-full px-3 transition-colors hover:bg-page aria-[current=page]:bg-page sm:px-5">Catalogue</a>
+      <a href="#/comparateur" data-nav="comparateur" class="flex h-11 items-center gap-2.5 rounded-full px-3 transition-colors hover:bg-page aria-[current=page]:bg-page sm:px-5">
+        Comparateur
+        <!-- Un point par place, à la couleur du fournisseur choisi -->
+        <span class="hidden gap-1 sm:flex" aria-hidden="true"><span data-slot data-provider="" class="size-3 rounded-full border-2 border-ink data-[full=true]:bg-(--tint)"></span><span data-slot data-provider="" class="size-3 rounded-full border-2 border-ink data-[full=true]:bg-(--tint)"></span><span data-slot data-provider="" class="size-3 rounded-full border-2 border-ink data-[full=true]:bg-(--tint)"></span></span>
+        <span class="tabular-nums" aria-live="polite"><span data-count>0</span>/3<span class="sr-only"> modèles sélectionnés</span></span>
+      </a>
+    </div>
+  </nav>
+</header>
+
+<main id="main" tabindex="-1" class="mx-auto w-full max-w-6xl flex-1 px-3 pt-4 pb-36 outline-none sm:px-6">
+
+  <!-- ============ PAGE CATALOGUE : route '' ============ -->
+  <section data-page="catalogue" hidden>
+    <div class="on-dark grid gap-10 rounded-[2rem] bg-ink p-6 pt-10 text-white sm:p-10 lg:grid-cols-[1.05fr_1fr] lg:gap-14 lg:p-14">
+      <div class="flex flex-col justify-between gap-10">
+        <div>
+          <h1 class="text-5xl leading-[0.98] font-bold tracking-tight text-balance sm:text-6xl">Trouvez le bon modèle de langage</h1>
+          <p class="mt-5 max-w-md text-lg text-white/80">Parcourez le catalogue, choisissez jusqu’à trois modèles et comparez-les côte à côte.</p>
+        </div>
+
+        <!-- Filtres : app-model-filters -->
+        <form id="filters" role="search" class="grid gap-3 sm:grid-cols-[1.3fr_1fr]">
+          <div class="relative">
+            <label for="q" class="mb-2 block text-sm font-semibold">Rechercher</label>
+            <svg class="pointer-events-none absolute bottom-4 left-4 size-5 text-ink" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="9" cy="9" r="6"/><path d="m14 14 4 4"/></svg>
+            <input id="q" type="search" autocomplete="off" placeholder="Nom ou fournisseur" class="h-13 w-full rounded-2xl bg-white pr-4 pl-12 text-ink placeholder:text-muted">
+          </div>
+          <div class="relative">
+            <label for="provider" class="mb-2 block text-sm font-semibold">Fournisseur</label>
+            <select id="provider" class="h-13 w-full cursor-pointer appearance-none rounded-2xl bg-white pr-10 pl-4 text-ink">
+              <option value="">Tous</option>
+              <option>Anthropic</option>
+              <option>OpenAI</option>
+              <option>Google</option>
+              <option>Mistral AI</option>
+              <option>DeepSeek</option>
+            </select>
+            <svg class="pointer-events-none absolute right-4 bottom-4.5 size-4 text-ink" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m3 6 5 5 5-5"/></svg>
+          </div>
+        </form>
+      </div>
+
+      <!-- Graphique des prix : app-price-chart. Les barres filtrées s’estompent. -->
+      <div class="flex flex-col">
+        <div id="bars" class="flex h-56 items-end gap-1.5 sm:gap-2.5 lg:h-auto lg:min-h-80 lg:flex-1 lg:items-stretch"></div>
+        <p class="mt-4 text-sm text-white/80">Prix en sortie, en dollars par million de tokens</p>
+      </div>
+    </div>
+
+    <!-- État : résultats -->
+    <div data-state="list" hidden>
+      <div class="mt-10 flex flex-wrap items-baseline justify-between gap-x-6 gap-y-1 px-1">
+        <h2 class="text-2xl font-bold" aria-live="polite" data-results></h2>
+        <p class="text-muted">Prix par million de tokens</p>
+      </div>
+      <ul id="rows" class="mt-5 grid gap-4 sm:grid-cols-2 lg:grid-cols-3"></ul>
+    </div>
+
+    <!-- État : aucun résultat -->
+    <div data-state="empty" hidden class="mt-6 rounded-[2rem] bg-white px-6 py-14 text-center">
+      <h2 class="text-3xl font-bold">Aucun modèle ne correspond</h2>
+      <p class="mx-auto mt-3 max-w-md text-lg text-muted">Vérifiez l’orthographe, ou effacez les filtres pour revoir tout le catalogue.</p>
+      <button type="button" data-reset class="mt-7 inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-ink px-6 font-semibold text-white transition active:scale-95 hover:bg-ink/85">Effacer les filtres</button>
+    </div>
+
+    <!-- État : chargement -->
+    <div data-state="loading" hidden class="mt-10" role="status">
+      <p class="px-1 font-display text-2xl font-bold">Chargement des modèles…</p>
+      <div class="mt-5 grid gap-4 motion-safe:animate-pulse sm:grid-cols-2 lg:grid-cols-3" aria-hidden="true">
+        <div class="h-72 rounded-3xl bg-line"></div>
+        <div class="h-72 rounded-3xl bg-line"></div>
+        <div class="h-72 rounded-3xl bg-line"></div>
+      </div>
+    </div>
+
+    <!-- État : API indisponible -->
+    <div data-state="error" hidden role="alert" class="mt-6 rounded-[2rem] bg-white px-6 py-14 text-center">
+      <h2 class="text-3xl font-bold text-danger">Impossible de charger les modèles</h2>
+      <p class="mx-auto mt-3 max-w-md text-lg text-muted">Le serveur ne répond pas. Vérifiez que l’API est lancée sur le port 3000, puis réessayez.</p>
+      <button type="button" data-retry class="mt-7 inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-ink px-6 font-semibold text-white transition active:scale-95 hover:bg-ink/85">Réessayer</button>
+    </div>
+  </section>
+
+  <!-- ============ PAGE FICHE : route 'models/:id' ============ -->
+  <section data-page="fiche" hidden>
+    <article id="fiche"></article>
+  </section>
+
+  <!-- ============ PAGE COMPARATEUR : route 'comparateur' ============ -->
+  <section data-page="comparateur" hidden>
+    <div class="px-1 pt-8 sm:pt-12">
+      <h1 class="text-5xl font-bold tracking-tight sm:text-6xl">Comparateur</h1>
+      <p class="mt-4 text-lg text-muted">Prix en dollars, par million de tokens.</p>
+    </div>
+    <!-- Sur mobile, les colonnes restent côte à côte et défilent -->
+    <div id="compare" class="-mx-3 mt-8 grid snap-x scroll-px-3 auto-cols-[72%] grid-flow-col gap-3 overflow-x-auto px-3 pb-3 sm:-mx-6 sm:auto-cols-[42%] sm:scroll-px-6 sm:gap-4 sm:px-6 lg:mx-0 lg:auto-cols-fr lg:px-0"></div>
+  </section>
+
+  <!-- ============ PAGE 404 : route '**' ============ -->
+  <section data-page="404" hidden class="py-12 text-center sm:py-20">
+    <div class="flex justify-center gap-3 font-display text-7xl font-bold sm:gap-4 sm:text-9xl" aria-hidden="true">
+      <span data-provider="Mistral AI" class="grid h-32 w-24 -rotate-6 place-items-center rounded-3xl bg-(--tint) sm:h-52 sm:w-40">4</span>
+      <span data-provider="Google" class="grid h-32 w-24 translate-y-2 rotate-3 place-items-center rounded-3xl bg-(--tint) sm:h-52 sm:w-40">0</span>
+      <span data-provider="Anthropic" class="grid h-32 w-24 -rotate-2 place-items-center rounded-3xl bg-(--tint) sm:h-52 sm:w-40">4</span>
+    </div>
+    <h1 class="mt-12 text-4xl font-bold tracking-tight text-balance sm:text-5xl">Cette page n’existe pas</h1>
+    <p class="mt-4 text-lg text-muted">L’adresse est peut-être incomplète, ou le modèle a été retiré.</p>
+    <a href="#/" class="mt-7 inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-ink px-6 font-semibold text-white transition active:scale-95 hover:bg-ink/85">Voir le catalogue</a>
+  </section>
+</main>
+
+<!-- ============ DOCK DE SÉLECTION : app-compare-dock (si au moins 1 modèle) ============ -->
+<aside id="dock" hidden aria-label="Modèles à comparer" class="on-dark fixed inset-x-3 bottom-3 z-20 mx-auto max-w-4xl rounded-[1.75rem] bg-ink p-2.5 text-white shadow-[0_16px_40px_-12px_rgb(16_22_58/0.6)] sm:bottom-5">
+  <p data-limit hidden class="px-4 pt-1 pb-2.5 text-center text-sm">Sélection complète : retirez un modèle pour en changer.</p>
+  <div class="flex items-stretch gap-2">
+    <ul class="hidden h-12 min-w-0 flex-1 gap-2 md:flex">
+        <li data-box data-provider="" class="group flex min-w-0 flex-1 items-center gap-1 rounded-full border-2 border-dashed border-white/35 px-4 text-sm text-white/75 data-[full=true]:border-solid data-[full=true]:border-(--tint) data-[full=true]:bg-(--tint) data-[full=true]:pr-1 data-[full=true]:font-semibold data-[full=true]:text-ink">
+          <span data-name class="flex-1 truncate">Place libre</span>
+          <button type="button" data-toggle="" class="hidden size-8 shrink-0 cursor-pointer place-items-center rounded-full group-data-[full=true]:grid hover:bg-ink/15"><svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg></button>
+        </li>
+        <li data-box data-provider="" class="group flex min-w-0 flex-1 items-center gap-1 rounded-full border-2 border-dashed border-white/35 px-4 text-sm text-white/75 data-[full=true]:border-solid data-[full=true]:border-(--tint) data-[full=true]:bg-(--tint) data-[full=true]:pr-1 data-[full=true]:font-semibold data-[full=true]:text-ink">
+          <span data-name class="flex-1 truncate">Place libre</span>
+          <button type="button" data-toggle="" class="hidden size-8 shrink-0 cursor-pointer place-items-center rounded-full group-data-[full=true]:grid hover:bg-ink/15"><svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg></button>
+        </li>
+        <li data-box data-provider="" class="group flex min-w-0 flex-1 items-center gap-1 rounded-full border-2 border-dashed border-white/35 px-4 text-sm text-white/75 data-[full=true]:border-solid data-[full=true]:border-(--tint) data-[full=true]:bg-(--tint) data-[full=true]:pr-1 data-[full=true]:font-semibold data-[full=true]:text-ink">
+          <span data-name class="flex-1 truncate">Place libre</span>
+          <button type="button" data-toggle="" class="hidden size-8 shrink-0 cursor-pointer place-items-center rounded-full group-data-[full=true]:grid hover:bg-ink/15"><svg class="size-3.5" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" aria-hidden="true"><path d="m3 3 10 10M13 3 3 13"/></svg></button>
+        </li>
+    </ul>
+    <a href="#/comparateur" data-open class="inline-flex h-12 flex-1 items-center justify-center rounded-full bg-white px-6 font-semibold whitespace-nowrap text-ink transition hover:bg-page active:scale-95 md:flex-none"></a>
+  </div>
+</aside>
+
+<!-- ============ BARRE DU GRAPHIQUE (contenu du @for) ============ -->
+<template id="tpl-bar">
+  <a data-link href="#/models/1" class="group flex min-w-0 flex-1 self-stretch flex-col justify-end text-center transition-opacity duration-300 data-[off=true]:opacity-20">
+    <span class="mb-2 text-xs font-semibold tabular-nums sm:text-sm" data-f="short"></span>
+    <!-- hauteur = prix / prix max * 100 : [style.height.%] -->
+    <span data-height class="block min-h-2 origin-bottom rounded-t-lg rounded-b-sm bg-(--tint) transition-[filter] group-hover:brightness-110 motion-safe:animate-grow"></span>
+    <span class="sr-only" data-f="name"></span>
+  </a>
+</template>
+
+<!-- ============ CARTE DU CATALOGUE : app-model-card (contenu du @for) ============ -->
+<template id="tpl-row">
+  <li class="group relative flex flex-col rounded-3xl bg-(--tint) p-6 transition-transform duration-200 hover:-translate-y-1 has-aria-pressed:ring-4 has-aria-pressed:ring-ink">
+    <div class="flex min-h-8 items-center justify-between gap-3">
+      <p class="font-semibold" data-f="provider"></p>
+      <!-- seulement si status !== 'available' -->
+      <span data-badge class="rounded-full bg-white px-3 py-1 text-sm font-semibold data-[status=deprecated]:text-danger" data-f="statusLabel"></span>
+    </div>
+    <h2 class="mt-3 text-[1.75rem] leading-[1.05] font-bold tracking-tight">
+      <!-- after:inset-0 rend toute la carte cliquable -->
+      <a data-link href="#/models/1" class="after:absolute after:inset-0 after:rounded-3xl"><span data-f="name"></span></a>
+    </h2>
+    <p class="mt-2 flex gap-x-4"><span data-f="type"></span><span data-f="context"></span></p>
+    <dl class="mt-auto grid grid-cols-2 gap-4 pt-10">
+      <div><dt class="text-sm">Entrée</dt><dd class="font-display text-2xl font-semibold tabular-nums" data-f="input"></dd></div>
+      <div><dt class="text-sm">Sortie</dt><dd class="font-display text-2xl font-semibold tabular-nums" data-f="output"></dd></div>
+    </dl>
+    <button type="button" data-toggle class="relative z-10 mt-5 h-12 cursor-pointer rounded-full bg-white font-semibold transition hover:bg-ink hover:text-white active:scale-[0.97] disabled:cursor-not-allowed disabled:bg-white/40 disabled:text-ink/70 aria-pressed:bg-ink aria-pressed:text-white">Comparer</button>
+  </li>
+</template>
+
+<!-- ============ CONTENU DE LA FICHE : app-model-detail ============ -->
+<template id="tpl-fiche">
+  <div>
+  <div data-hero class="flex min-h-112 flex-col justify-between gap-12 rounded-[2rem] bg-(--tint) p-6 sm:p-10 lg:p-14">
+    <div class="flex items-center justify-between gap-4">
+      <a href="#/" class="inline-flex h-11 items-center gap-2 rounded-full bg-white pr-5 pl-4 font-semibold transition hover:bg-ink hover:text-white">
+        <svg class="size-4" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3 5 8l5 5"/></svg>
+        Retour
+      </a>
+      <span class="font-semibold" data-f="statusLabel"></span>
+    </div>
+    <div>
+      <p class="text-xl font-semibold" data-f="provider"></p>
+      <h1 class="mt-2 text-5xl leading-[0.95] font-bold tracking-tight text-balance sm:text-7xl lg:text-8xl" data-f="name"></h1>
+      <div class="mt-8 flex flex-col items-start justify-between gap-6 lg:flex-row lg:items-end">
+        <p class="max-w-xl text-lg leading-relaxed sm:text-xl" data-f="description"></p>
+        <button type="button" data-toggle class="h-14 shrink-0 cursor-pointer rounded-full bg-ink px-8 text-lg font-semibold text-white transition hover:bg-ink/85 active:scale-95 disabled:cursor-not-allowed disabled:bg-white/40 disabled:text-ink/70 aria-pressed:bg-white aria-pressed:text-ink">Comparer</button>
+      </div>
+      <p data-limit hidden class="mt-4 font-semibold">La sélection est complète. Retirez un modèle pour ajouter celui-ci.</p>
+    </div>
+  </div>
+  <dl class="mt-4 grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+    <div class="rounded-3xl bg-white p-6"><dt class="text-muted">Prix en entrée, par million de tokens</dt><dd class="mt-2 font-display text-2xl font-semibold tabular-nums" data-f="input"></dd></div>
+    <div class="rounded-3xl bg-white p-6"><dt class="text-muted">Prix en sortie, par million de tokens</dt><dd class="mt-2 font-display text-2xl font-semibold tabular-nums" data-f="output"></dd></div>
+    <div class="rounded-3xl bg-white p-6"><dt class="text-muted">Taille du contexte</dt><dd class="mt-2 font-display text-2xl font-semibold tabular-nums" data-f="context"></dd></div>
+    <div class="rounded-3xl bg-white p-6"><dt class="text-muted">Date de sortie</dt><dd class="mt-2 font-display text-2xl font-semibold tabular-nums" data-f="released"></dd></div>
+    <div class="rounded-3xl bg-white p-6"><dt class="text-muted">Type</dt><dd class="mt-2 font-display text-2xl font-semibold tabular-nums" data-f="type"></dd></div>
+    <div class="rounded-3xl bg-white p-6"><dt class="text-muted">Poids ouverts</dt><dd class="mt-2 font-display text-2xl font-semibold tabular-nums" data-f="open"></dd></div>
+  </dl>
+  </div>
+</template>
+
+<!-- ============ COMPARATEUR, PLACE OCCUPÉE : app-compare-column ============ -->
+<template id="tpl-column">
+  <article class="flex snap-start flex-col rounded-3xl bg-(--tint) p-6">
+    <h2 class="min-h-20 text-3xl leading-[1.05] font-bold tracking-tight"><a data-link href="#/models/1" class="decoration-2 underline-offset-4 hover:underline" data-f="name"></a></h2>
+    <dl class="mt-4 flex-1">
+      <div class="border-t border-ink/20 py-4"><dt class="text-sm">Fournisseur</dt><dd class="mt-0.5 text-xl font-semibold tabular-nums" data-f="provider"></dd></div>
+      <div class="border-t border-ink/20 py-4"><dt class="text-sm">Contexte</dt><dd class="mt-0.5 text-xl font-semibold tabular-nums" data-f="context"></dd></div>
+      <div class="border-t border-ink/20 py-4"><dt class="text-sm">Prix en entrée</dt><dd class="mt-0.5 text-xl font-semibold tabular-nums" data-f="input"></dd></div>
+      <div class="border-t border-ink/20 py-4"><dt class="text-sm">Prix en sortie</dt><dd class="mt-0.5 text-xl font-semibold tabular-nums" data-f="output"></dd></div>
+      <div class="border-t border-ink/20 py-4"><dt class="text-sm">Statut</dt><dd class="mt-0.5 text-xl font-semibold tabular-nums" data-f="statusLabel"></dd></div>
+    </dl>
+    <button type="button" data-toggle class="mt-3 h-12 cursor-pointer rounded-full bg-white font-semibold transition hover:bg-ink hover:text-white active:scale-[0.97]">Retirer</button>
+  </article>
+</template>
+
+<!-- ============ COMPARATEUR, PLACE LIBRE ============ -->
+<template id="tpl-free">
+  <div class="flex min-h-80 snap-start flex-col items-center justify-center gap-5 rounded-3xl border-2 border-dashed border-line p-6 text-center">
+    <p class="font-display text-2xl font-bold">Place libre</p>
+    <a href="#/" class="inline-flex h-12 cursor-pointer items-center justify-center rounded-full bg-ink px-6 font-semibold text-white transition active:scale-95 hover:bg-ink/85">Ajouter un modèle</a>
+  </div>
+</template>
+
+<!-- ============ À SUPPRIMER : liens d’aperçu de la maquette ============ -->
+<nav class="mx-auto flex max-w-6xl flex-wrap justify-center gap-x-5 px-4 pb-28 text-sm" aria-label="Aperçu de la maquette">
+  <span class="py-2 text-muted">Aperçu</span>
+  <a class="py-2 underline" href="#/">Catalogue</a>
+  <a class="py-2 underline" href="#/models/3">Fiche</a>
+  <a class="py-2 underline" href="#/comparateur">Comparateur</a>
+  <a class="py-2 underline" href="#/etat/vide">Aucun résultat</a>
+  <a class="py-2 underline" href="#/etat/chargement">Chargement</a>
+  <a class="py-2 underline" href="#/etat/erreur">Erreur API</a>
+  <a class="py-2 underline" href="#/inconnue">404</a>
+</nav>
+
+<!-- ============ À SUPPRIMER : JS de démonstration, remplacé par Angular ============ -->
+<script>
+const row = (id, name, provider, type, contextWindow, inputPrice, outputPrice, releasedAt, status, openWeights, description) =>
+  ({ id, name, provider, type, contextWindow, inputPrice, outputPrice, releasedAt, status, openWeights, description });
+// Mêmes champs que db.json. Descriptions résumées : les vraies viennent de l’API.
+const models = [
+  row('1', 'Claude Opus 5.6', 'Anthropic', 'Multimodal', 1000000, 4, 20, '2026-12-21', 'available', false, 'Modèle haut de gamme pour le code et les tâches d’agent de longue durée.'),
+  row('2', 'Claude Sonnet 5.6', 'Anthropic', 'Multimodal', 1000000, 2, 10, '2026-12-21', 'available', false, 'Modèle intermédiaire pour le code, les agents et les usages structurés en entreprise.'),
+  row('3', 'Claude Sonnet 4.5', 'Anthropic', 'Multimodal', 200000, 3, 15, '2025-09-29', 'deprecated', false, 'Ancien modèle, retiré de l’API Claude. Une version plus récente de Sonnet est recommandée.'),
+  row('4', 'GPT-6.2 Astra', 'OpenAI', 'Multimodal', 1050000, 8, 40, '2026-11-17', 'available', false, 'Modèle phare pour les projets longs et difficiles.'),
+  row('5', 'GPT-6.2 Sol', 'OpenAI', 'Multimodal', 1050000, 2, 10, '2026-11-17', 'available', false, 'Modèle polyvalent pour le travail quotidien.'),
+  row('6', 'Gemini 3.8 Flash', 'Google', 'Multimodal', 1048576, 1.5, 7.5, '2026-09-02', 'available', false, 'Modèle rapide qui accepte le texte, l’image, l’audio et la vidéo.'),
+  row('7', 'Gemini 3.1 Pro Preview', 'Google', 'Multimodal', 1048576, 2, 12, '2026-02-23', 'preview', false, 'Modèle de raisonnement avancé, proposé en préversion.'),
+  row('8', 'Mistral Large 4', 'Mistral AI', 'Multimodal', 1000000, 0.7, 2.1, '2026-10-06', 'available', true, 'Modèle généraliste à architecture Mixture-of-Experts, à poids ouverts.'),
+  row('9', 'DeepSeek V4 Pro', 'DeepSeek', 'Texte', 1000000, 1.32, 3.96, '2026-04-24', 'available', true, 'Grand modèle Mixture-of-Experts publié sous licence MIT.'),
+];
+const $ = (s, r = document) => r.querySelector(s), $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const MAX = 3, maxPrice = Math.max(...models.map(m => m.outputPrice));
+let selected = ['1', '8'];
+
+const usd = n => new Intl.NumberFormat('fr-FR', { style: 'currency', currency: 'USD', currencyDisplay: 'narrowSymbol' }).format(n);
+const ctx = n => (n >= 1e6 ? (n / 1e6).toLocaleString('fr-FR', { maximumFractionDigits: 2 }) + 'M' : n / 1e3 + 'K') + ' tokens';
+const labels = { available: 'Disponible', preview: 'Préversion', deprecated: 'Obsolète' };
+const view = m => ({ ...m, context: ctx(m.contextWindow), input: usd(m.inputPrice), output: usd(m.outputPrice), statusLabel: labels[m.status],
+  short: m.outputPrice.toLocaleString('fr-FR', { maximumFractionDigits: 2 }), open: m.openWeights ? 'Oui' : 'Non', released: new Date(m.releasedAt + 'T12:00').toLocaleDateString('fr-FR', { dateStyle: 'long' }) });
+
+function fill(tpl, m) {
+  const el = $(tpl).content.firstElementChild.cloneNode(true), v = m && view(m);
+  if (!m) return el;
+  el.dataset.provider = m.provider;
+  $$('[data-f]', el).forEach(n => n.textContent = v[n.dataset.f]);
+  $$('[data-link]', el).forEach(n => n.href = '#/models/' + m.id);
+  $$('[data-toggle]', el).forEach(n => { n.dataset.toggle = m.id; n.dataset.name = m.name; });
+  const badge = $('[data-badge]', el);
+  if (badge) { badge.dataset.status = m.status; badge.hidden = m.status === 'available'; }
+  return el;
+}
+function syncSelection() {
+  const full = selected.length >= MAX;
+  $('[data-count]').textContent = selected.length;
+  const chosen = [0, 1, 2].map(i => models.find(m => m.id === selected[i]));
+  $$('[data-slot]').forEach((s, i) => { s.dataset.full = !!chosen[i]; s.dataset.provider = chosen[i]?.provider ?? ''; });
+  $$('[data-box]').forEach((b, i) => {
+    const m = chosen[i], x = $('[data-toggle]', b);
+    b.dataset.full = !!m; b.dataset.provider = m?.provider ?? '';
+    $('[data-name]', b).textContent = m ? m.name : 'Place libre';
+    x.dataset.toggle = m?.id ?? ''; x.setAttribute('aria-label', 'Retirer ' + (m?.name ?? ''));
+  });
+  $('#dock').hidden = !selected.length || !$('[data-page=comparateur]').hidden || !$('[data-page="404"]').hidden;
+  $('#dock [data-limit]').hidden = !full;
+  $('[data-open]').textContent = selected.length > 1 ? `Comparer ${selected.length} modèles` : 'Voir le comparateur';
+  $$('#rows [data-toggle], #fiche [data-toggle]').forEach(b => {
+    const on = selected.includes(b.dataset.toggle);
+    on ? b.setAttribute('aria-pressed', 'true') : b.removeAttribute('aria-pressed');
+    b.textContent = on ? 'Retirer' : 'Comparer';
+    b.setAttribute('aria-label', b.textContent + ' ' + b.dataset.name);
+    b.disabled = full && !on;
+  });
+  const l = $('#fiche [data-limit]'); if (l) l.hidden = !$('#fiche [data-toggle]').disabled;
+  $('#compare').replaceChildren(...[0, 1, 2].map(i => {
+    const m = models.find(m => m.id === selected[i]);
+    const el = fill(m ? '#tpl-column' : '#tpl-free', m);
+    if (m) $('[data-toggle]', el).setAttribute('aria-label', 'Retirer ' + m.name);
+    return el;
+  }));
+}
+const showState = s => $$('[data-state]').forEach(e => e.hidden = e.dataset.state !== s);
+function renderList() {
+  const q = $('#q').value.trim().toLowerCase(), p = $('#provider').value;
+  const list = models.filter(m => (!p || m.provider === p) && (m.name + ' ' + m.provider).toLowerCase().includes(q));
+  $('#rows').replaceChildren(...list.map(m => fill('#tpl-row', m)));
+  $$('#bars a').forEach(a => a.dataset.off = !list.some(m => a.hash === '#/models/' + m.id));
+  $('[data-results]').textContent = list.length + (list.length > 1 ? ' modèles' : ' modèle');
+  showState(list.length ? 'list' : 'empty');
+  syncSelection();
+}
+$('#bars').append(...[...models].sort((a, b) => a.outputPrice - b.outputPrice).map((m, i) => {
+  const el = fill('#tpl-bar', m), bar = $('[data-height]', el);
+  bar.style.height = m.outputPrice / maxPrice * 85 + '%'; bar.style.animationDelay = i * 40 + 'ms'; el.title = m.name;
+  return el;
+}));
+function route(e) {
+  const path = location.hash.slice(1) || '/', id = path.match(/^\/models\/(.+)$/)?.[1], m = models.find(m => m.id === id);
+  const state = { '/etat/vide': 'empty', '/etat/chargement': 'loading', '/etat/erreur': 'error' }[path];
+  const page = m ? 'fiche' : path === '/' || state ? 'catalogue' : path === '/comparateur' ? 'comparateur' : '404';
+  $$('[data-page]').forEach(s => s.hidden = s.dataset.page !== page);
+  $$('[data-nav]').forEach(a => a.dataset.nav === page ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current'));
+  $('#fiche').replaceChildren(...(m ? [fill('#tpl-fiche', m)] : []));
+  renderList(); if (state) showState(state);
+  if (e) { scrollTo(0, 0); $('#main').focus({ preventScroll: true }); }
+}
+document.addEventListener('click', e => {
+  const b = e.target.closest('[data-toggle]');
+  if (b) {
+    const id = b.dataset.toggle, inCompare = b.closest('#compare');
+    if (selected.includes(id)) selected = selected.filter(x => x !== id);
+    else if (selected.length < MAX) selected = [...selected, id];
+    syncSelection();
+    if (inCompare) $('#main').focus({ preventScroll: true });
+  }
+  if (e.target.closest('[data-reset]')) { $('#filters').reset(); location.hash = '#/'; renderList(); $('#q').focus(); }
+  if (e.target.closest('[data-retry]')) location.hash = '#/';
+});
+$('#filters').addEventListener('input', renderList);
+$('#filters').addEventListener('submit', e => e.preventDefault());
+addEventListener('hashchange', e => {
+  if (!document.startViewTransition || matchMedia('(prefers-reduced-motion: reduce)').matches) return route(e);
+  // La carte cliquée se transforme en fiche, et inversement
+  const morph = id => { const c = id && $(`#rows a[href="#/models/${id}"]`)?.closest('li'); if (c) c.style.viewTransitionName = 'model'; };
+  const id = h => h.match(/#\/models\/(.+)$/)?.[1];
+  const from = id(e.oldURL), hero = $('#fiche [data-hero]');
+  if (hero) hero.style.viewTransitionName = 'model'; else morph(id(e.newURL));
+  document.startViewTransition(() => {
+    $$('#rows li').forEach(l => l.style.viewTransitionName = '');
+    route(e);
+    const next = $('#fiche [data-hero]');
+    if (next) next.style.viewTransitionName = 'model'; else morph(from);
+  });
+});
+route();
+</script>
+</body>
+</html>

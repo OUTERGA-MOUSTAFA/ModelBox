@@ -1,0 +1,39 @@
+/* src/styles.css (Tailwind CSS v4) */
+@import url("https://cdn.jsdelivr.net/npm/@fontsource-variable/funnel-display/index.css");
+@import url("https://cdn.jsdelivr.net/npm/@fontsource-variable/funnel-sans/index.css");
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Funnel Sans Variable", system-ui, sans-serif;
+  --font-display: "Funnel Display Variable", system-ui, sans-serif;
+
+  --color-ink: #10163a;      /* texte, hero, boutons */
+  --color-muted: #525a80;    /* texte secondaire */
+  --color-page: #f1f4fb;     /* fond de page */
+  --color-line: #cfd6ea;     /* bordures */
+  --color-danger: #b3261e;   /* erreur */
+
+  --animate-grow: grow 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) backwards;
+  @keyframes grow { from { transform: scaleY(0); } }
+}
+
+/* Une couleur par fournisseur : <li [attr.data-provider]="model().provider" class="bg-(--tint)"> */
+[data-provider]              { --tint: #dbe1f1; }
+[data-provider="Anthropic"]  { --tint: #ffc6a5; }
+[data-provider="OpenAI"]     { --tint: #a3e6cb; }
+[data-provider="Google"]     { --tint: #b0cdff; }
+[data-provider="Mistral AI"] { --tint: #ffdf70; }
+[data-provider="DeepSeek"]   { --tint: #d2c0ff; }
+
+@layer base {
+  body { @apply bg-page font-sans text-ink antialiased; }
+  h1, h2 { @apply font-display; }
+  :focus-visible { outline: 3px solid var(--color-ink); outline-offset: 3px; }
+  .on-dark :focus-visible { outline-color: #fff; }
+}
+
+/* Transitions entre pages (Angular : provideRouter(routes, withViewTransitions())) */
+::view-transition-group(*) { animation-duration: 0.35s; }
+@media (prefers-reduced-motion: reduce) {
+  ::view-transition-group(*), ::view-transition-old(*), ::view-transition-new(*) { animation: none !important; }
+}
